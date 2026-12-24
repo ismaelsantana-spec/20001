@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Para Ti ❤️</title>
+<link href="https://fonts.googleapis.com/css2?family=Gochi+Hand&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#06061a}
+canvas{display:block;width:100%;height:100%;touch-action:none;
+background:linear-gradient(#05051a,#140a2a 60%,#2a0a1c)}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Mensajes de amor flotando entre estrellas"></canvas>
+<script>
+// Cambia estos textos por los tuyos
+const texts = ["Te Amo","My love","Eres preciosa","Me encantas","Amor de mi vida","Para Ti","❤️"];
+// Fotos opcionales: nombres de archivo en la misma carpeta, o imágenes en base64
+const fotos = [];
+
+const colores = ["#ff7ac2"];   // rosado
+const c = document.getElementById("c"), x = c.getContext("2d");
+let W, H, giro = 0, vel = 0.0015, previo = null;
+
+function ajustar(){
+  const d = Math.min(Math.max(devicePixelRatio || 1, 2), 3);   // nitidez
+  W = innerWidth; H = innerHeight;
+  c.width = W*d; c.height = H*d;
+  x.setTransform(d,0,0,d,0,0);
+}
+addEventListener("resize", ajustar); ajustar();
+
+const azar = (a,b) => a + Math.random()*(b-a);
+const imgs = fotos.map(src => Object.assign(new Image(), {src}));
+const cosas = Array.from({length:170}, (_,i) => ({
+  x:azar(-900,900), y:azar(-900,900), z:azar(-900,900),
+  t:texts[i % texts.length],
+  v: azar(7,13),   // velocidad de caída: sube los números para más rápido
+  img: imgs.length && i % 6 === 0 ? imgs[(i/6) % imgs.length] : null
+}));
+const estrellas = Array.from({length:220}, () => [Math.random(), Math.random(), azar(.3,1.4)]);
+
+// Arrastrar con el dedo o el mouse hace girar la escena
+c.onpointerdown = e => { previo = e.clientX; c.setPointerCapture(e.pointerId); };
+c.onpointermove = e => {
+  if (previo === null) return;
+  vel = (e.clientX - previo) * 0.0008; giro += vel*5; previo = e.clientX;
+};
+c.onpointerup = c.onpointercancel = () => previo = null;
+
+function dibujar(ms){
+  x.clearRect(0,0,W,H);
+  x.fillStyle = "#fff";
+  for (const [a,b,r] of estrellas){
+    x.globalAlpha = .35 + .35*Math.sin(ms/700 + a*50);
+    x.beginPath(); x.arc(a*W, b*H, r/1.5, 0, 7); x.fill();
+  }
+  giro += vel; vel += (0.0015 - vel)*0.02;
+  const cos = Math.cos(giro), sin = Math.sin(giro);
+  const color = colores[Math.floor(ms/2000) % colores.length];
+
+  const vista = cosas.map(o => {
+    o.y += o.v; if (o.y > 900) o.y -= 1800;   // lluvia
+    const px = o.x*cos - o.z*sin, pz = o.x*sin + o.z*cos + 1400;
+    const s = 800/pz;
+    return {o, s, sx: W/2 + px*s, sy: H/2 + o.y*s};
+  }).sort((a,b) => a.s - b.s);
+
+  x.textAlign = "center"; x.textBaseline = "middle";
+  for (const {o,s,sx,sy} of vista){
+    x.globalAlpha = Math.min(1, s*s + .4);
+    if (o.img && o.img.complete && o.img.naturalWidth){
+      const w = 50*s, h = w*o.img.naturalHeight/o.img.naturalWidth;
+      x.drawImage(o.img, sx-w/2, sy-h/2, w, h);
+    } else {
+      x.font = `${Math.round(Math.max(13, 28*s))}px "Gochi Hand", cursive`;
+      x.fillStyle = color; x.shadowColor = color; x.shadowBlur = 3*s;
+      x.fillText(o.t, sx, sy);
+      x.shadowBlur = 0;
+    }
+  }
+
+  // Estrella fugaz cada 5 segundos
+  const f = (ms % 5000)/900;
+  if (f < 1){
+    const fx = W*(.1 + .6*f), fy = H*(.08 + .25*f);
+    const g = x.createLinearGradient(fx-80, fy-33, fx, fy);
+    g.addColorStop(0,"transparent"); g.addColorStop(1,"#fff");
+    x.globalAlpha = 1 - f; x.strokeStyle = g; x.lineWidth = 2;
+    x.beginPath(); x.moveTo(fx-80, fy-33); x.lineTo(fx, fy); x.stroke();
+  }
+  x.globalAlpha = 1;
+  requestAnimationFrame(dibujar);
+}
+requestAnimationFrame(dibujar);
+</script>
+</body>
+</html>
